@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Try a local checkpoint for interrupted Codex tasks. Detect stale inputs and keep uncertain actions on hold.">
+<meta name="color-scheme" content="light">
+<title>Resume Light · Checkpoint playground</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142238;--blue:#224fea;--line:#dae1eb;--mute:#53647b;--green:#047858;--amber:#994510}
+body{margin:0;color:var(--ink);background:#f6f8fc;font:16px/1.5 'Segoe UI',Arial,sans-serif}
+main,nav,footer{max-width:1120px;margin:auto;padding-inline:32px}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,footer,.row,.brand,.links,.step,.tabs{display:flex;align-items:center}
+nav,.row,footer{justify-content:space-between;gap:14px}
+nav{height:74px}
+.brand{gap:12px;font-weight:750;font-size:20px;letter-spacing:-.8px}
+.logo{display:flex;gap:4px;background:var(--blue);height:34px;width:34px;border-radius:10px;align-items:center;justify-content:center}
+.logo:before{content:'';width:4px;height:15px;background:white;border-radius:1px}
+.logo:after{content:'';border:8px solid transparent;border-left:11px solid white;border-right:0}
+a{color:inherit;text-underline-offset:4px}
+.links{gap:25px;font-size:14px;font-weight:600}
+.links a{text-decoration:none}
+.links a:hover,footer a:hover{color:var(--blue)}
+.links a:last-child{background:#edf2ff;color:#2046c6;padding:9px 15px;border-radius:9px}
+.hero{padding:49px 0 31px}
+.eyebrow,.mono,code,pre{font-family:Consolas,'Courier New',monospace}
+.eyebrow{font-size:12px;letter-spacing:1.6px;font-weight:bold;color:var(--blue)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(35px,4.5vw,57px);line-height:1.1;letter-spacing:-.054em;margin:11px 0 14px;font-weight:720}
+h1 span{color:var(--blue)}
+p{color:var(--mute)}
+.hero p{font-size:18px;max-width:700px;line-height:1.55}
+.grid{display:grid;grid-template-columns:1.32fr 1fr;gap:20px}
+.panel{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 4px 12px #18375b05;padding:26px;min-width:0}
+h2{font-size:21px;letter-spacing:-.6px}
+h3{font-size:16px;letter-spacing:-.25px}
+small,.small{font-size:13px;color:var(--mute)}
+button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;padding:0;font-weight:600}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #6999fe;outline-offset:3px}
+#reset{color:var(--blue);font-size:14px;padding:5px}
+.tabs{background:#f0f3f8;border:1px solid #e1e7ef;border-radius:10px;padding:4px;margin:20px 0;gap:4px}
+.tabs button{flex:1;min-height:36px;border-radius:7px;font-size:14px;color:#53647b}
+.tabs button[aria-pressed=true]{color:#1a40c3;background:white;box-shadow:0 1px 5px #0b245a25}
+.tabs button:hover{color:var(--blue)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:right;border-bottom:1px solid #e6ebf2;padding:11px 7px}
+td:first-child,th:first-child{text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td{font-size:16px}
+tfoot td{font-weight:700;border:0}
+.different{color:#a14715;background:#fff5e9;font-weight:700}
+#explain{margin:12px 0 17px;min-height:41px;font-size:14px}
+.facts{padding-top:16px;border-top:1px solid var(--line);display:grid;gap:8px}
+.facts .row{font-size:13px;gap:5px}
+.mono{letter-spacing:-.15px;font-size:13px}
+#finger{color:var(--amber);font-weight:bold}
+.dark{display:flex;flex-direction:column;background:#122039;color:#f9fbff;border-color:#122039;box-shadow:0 12px 25px #2337541a}
+.dark p,.dark small{color:#c1cce0}
+.dark .eyebrow{color:#8db4ff}
+.dark h2{margin:7px 0 20px;font-size:24px}
+.step{gap:13px;align-items:flex-start;padding:16px 0;border-top:1px solid #34445e}
+.step p{font-size:14px;margin:4px 0}
+.icon{border-radius:50%;width:25px;height:25px;background:#ffe4bd;color:#753803;display:grid;place-items:center;font-weight:800;flex:none}
+.icon.ok{background:#a4f2d4;color:#065440}
+.action{margin-top:auto;padding-top:14px}
+#advance{background:#b2f4d7;color:#0c352e;width:100%;min-height:46px;border-radius:9px;font-size:15px;padding:11px}
+#advance:hover{background:#d5ffeb}
+#advance:disabled{background:#34445e;color:#ced9eb;cursor:default}
+.dark small{display:block;margin-top:11px;text-align:center;font-size:12px}
+details{border:1px solid var(--line);border-radius:12px;background:white;margin:22px 0 0;padding:17px 23px}
+summary{font-weight:600;cursor:pointer}
+details p{margin:15px 0 5px;font-size:14px}
+pre{background:#eef2fa;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;border-radius:8px}
+footer{padding-block:23px 34px;color:var(--mute);font-size:13px;flex-wrap:wrap}
+@media(max-width:810px){.grid{grid-template-columns:1fr}.hero{padding:32px 0 24px}.hero p{font-size:16px}main,nav,footer{padding-inline:17px}.panel{padding:20px}.links{gap:12px}.links a:last-child{padding:7px 10px}.row{gap:8px}}
+@media(max-width:475px){.brand{font-size:17px;gap:8px}.links{font-size:13px}.tabs button{font-size:13px}.panel{padding:16px}td,th{padding:10px 3px}td{font-size:14px}.facts .row{flex-wrap:wrap}.mono{font-size:12px}.links a:last-child{padding:6px 8px}footer{gap:8px}nav{height:63px}}
+</style>
+<header><nav><div class="brand"><i class="logo" aria-hidden="true"></i>Resume Light</div>
+<div class="links"><a href="https://github.com/azharu6368-ux/resume-light">GitHub ↗</a><a download href="Resume-Light-Skill.zip">Get skill ↓</a></div></nav></header>
+<main>
+<div class="hero"><div class="eyebrow">CODEX SKILL &nbsp;/&nbsp; INTERACTIVE DEMO</div>
+<h1>Same total. <span>Different orders.</span></h1>
+<p>You paused after matching two payouts. Before you resume, check what changed in the file and whether the report was already sent.</p></div>
+<div class="grid">
+<section class="panel" aria-labelledby="file"><div class="row"><h2 id="file">Compare paid.csv</h2><button id="reset">↺ Reset</button></div>
+<div class="tabs" role="group" aria-label="File on return">
+<button data-mode="original" aria-pressed="false">Original</button>
+<button data-mode="swap" aria-pressed="true">Swap values</button>
+<button data-mode="missing" aria-pressed="false">Missing file</button></div>
+<table aria-label="Saved payouts compared with the current file">
+<thead><tr><th>Order</th><th>At pause</th><th>On return</th><th>Change</th></tr></thead>
+<tbody id="lines"></tbody>
+<tfoot><tr><td>Total</td><td>₹9,300</td><td id="total"></td><td id="diff"></td></tr></tfoot></table>
+<p id="explain"></p>
+<div class="facts">
+<div class="row"><span class="small">Size &amp; time</span><span class="mono" id="metadata"></span></div>
+<div class="row"><span class="small">Saved SHA-256</span><span class="mono" id="saved"></span></div>
+<div class="row"><span class="small">Current SHA-256</span><span id="finger" class="mono"></span></div>
+</div></section>
+<section class="panel dark" aria-label="Checkpoint" aria-live="polite">
+<div class="eyebrow">RESUME CHECK</div><h2 id="headline"></h2>
+<div class="step"><div class="icon" id="file-icon" aria-hidden="true"></div><div><h3 id="file-status"></h3><p id="file-note"></p></div></div>
+<div class="step"><div class="icon" id="mail-icon" aria-hidden="true"></div><div><h3 id="mail-status"></h3><p id="mail-note"></p></div></div>
+<div class="action"><button id="advance"></button><small>Fictional records · No email is sent</small></div>
+</section>
+</div>
+<details><summary>Run this example locally with Python</summary>
+<p>Download the skill above, extract the ZIP and open a terminal in the extracted folder. Use Python 3.11 or later.</p>
+<pre>python resume-light/scripts/demo.py</pre>
+<p>The Python skill stores notes and fingerprints in your project’s .resume-light directory. It checks selected files on demand. This browser simulation hashes the same sample CSV in memory and uses a simulated receipt. It has no access to your files, email or usage limits.</p>
+</details>
+</main>
+<footer><span>Built by <a href="https://github.com/azharu6368-ux">Umer Azhar</a> · Independent project</span><a href="https://github.com/azharu6368-ux/resume-light#readme">Read the documentation ↗</a></footer>
+<noscript>Enable JavaScript to run this local example.</noscript>
+<script>
+const find = id => document.getElementById(id);
+const start = [5400, 3900];
+const modes = {original: start, swap: [3900, 5400], missing: null};
+const cash = n => '₹' + n.toLocaleString('en-IN');
+const signed = n => n < 0 ? '−' + cash(-n) : n > 0 ? '+' + cash(n) : cash(0);
+const bytes = rows => new TextEncoder().encode('id,paid\nA,' + rows[0] + '\nB,' + rows[1] + '\n');
+async function hash(rows) {
+  if (!rows) return 'Unavailable';
+  if (!window.crypto?.subtle) return 'HTTPS required';
+  const digest = await crypto.subtle.digest('SHA-256', bytes(rows));
+  return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2,'0')).join('').slice(0,16)+'…';
+}
+let mode = 'swap', reviewed = false, receipt = false, revision = 0;
+function step(id, ok, title, note) {
+  const icon = find(id+'-icon');
+  icon.textContent = ok ? '✓' : '!';
+  icon.classList.toggle('ok',ok);
+  find(id+'-status').textContent = title;
+  find(id+'-note').textContent = note;
+}
+async function render() {
+  const turn = ++revision;
+  const current = modes[mode];
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+  const table=find('lines');
+  table.replaceChildren();
+  start.forEach((amount,i)=>{
+    const row=table.insertRow();
+    const delta=current ? current[i]-amount : null;
+    const cells=['Order '+(i?'B':'A'),cash(amount),current?cash(current[i]):'—',current?signed(delta):'—'];
+    cells.forEach((value,j)=>{
+      const cell=row.insertCell();
+      cell.textContent=value;
+      if(delta && j===3) cell.className='different';
+    });
+  });
+  const sum=current?.reduce((a,b)=>a+b,0);
+  find('total').textContent=current?cash(sum):'—';
+  find('diff').textContent=current?signed(sum-9300):'—';
+  find('metadata').textContent=current?bytes(current).length+' bytes · 09:30 IST · unchanged':'File unavailable';
+  find('explain').textContent={original:'Both payouts still match the saved file. The delivery status needs its own check.',swap:'Order A is short by ₹1,500. Order B is over by the same amount. The total hides both changes.',missing:'The original amounts are visible for reference. Restore the file before relying on this check.'}[mode];
+  const ready = mode==='original'||reviewed;
+  find('headline').textContent=!current?'Restore the missing file':!ready?'Review before resuming':!receipt?'One check left':'Checkpoint complete';
+  step('file',ready, !current?'File unavailable':!ready?'File changed':reviewed?'Changes reviewed':'File unchanged',
+    !current?'The previous result is stale.':!ready?'Recheck both rows before using the saved result.':reviewed?'Both mismatches are flagged for correction.':'The previous comparison still applies.');
+  step('mail',receipt,receipt?'Receipt found':'Delivery on hold',receipt?'The earlier report was delivered. Skip the resend.':'Check for an existing receipt before repeating the send.');
+  find('advance').textContent=!current?'Restore original file':!ready?'Mark changes reviewed →':!receipt?'Check sample receipt →':'Run again ↺';
+  find('finger').style.color=mode==='original'?'var(--green)':'var(--amber)';
+  find('finger').textContent='Checking…';
+  const [before,after]=await Promise.all([hash(start),hash(current)]);
+  if(turn===revision){find('saved').textContent=before;find('finger').textContent=after;}
+}
+function choose(next){mode=next;reviewed=false;receipt=false;render();}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>choose(b.dataset.mode));
+find('reset').onclick=()=>choose('swap');
+find('advance').onclick=()=>{
+  if(mode==='missing')return choose('original');
+  if(mode==='swap'&&!reviewed) reviewed=true;
+  else if(!receipt) receipt=true;
+  else return choose('swap');
+  render();
+};
+render();
+</script>
+</html>
